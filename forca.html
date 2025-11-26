@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Jogo da Forca Divertido</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<style>
+/* ====== RESET SIMPLES ====== */
+* {
+box-sizing: border-box;
+margin: 0;
+padding: 0;
+}
+
+body {
+font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+sans-serif;
+min-height: 100vh;
+display: flex;
+align-items: center;
+justify-content: center;
+background: linear-gradient(130deg, #4f46e5, #ec4899, #22c55e, #06b6d4);
+background-size: 400% 400%;
+animation: gradientMove 15s ease infinite;
+color: #111827;
+}
+
+@keyframes gradientMove {
+0% {
+background-position: 0% 50%;
+}
+50% {
+background-position: 100% 50%;
+}
+100% {
+background-position: 0% 50%;
+}
+}
+
+/* ====== ELEMENTOS DECORATIVOS FLUTUANDO ====== */
+.bubble {
+position: fixed;
+border-radius: 999px;
+opacity: 0.18;
+filter: blur(2px);
+animation: float 18s linear infinite;
+pointer-events: none;
+z-index: 0;
+}
+
+.bubble:nth-child(1) {
+width: 120px;
+height: 120px;
+background: #f97316;
+top: 10%;
+left: 5%;
+animation-delay: -2s;
+}
+
+.bubble:nth-child(2) {
+width: 160px;
+height: 160px;
+background: #22c55e;
+bottom: 8%;
+right: 10%;
+animation-delay: -6s;
+}
+
+.bubble:nth-child(3) {
+width: 90px;
+height: 90px;
+background: #3b82f6;
+bottom: 30%;
+left: 15%;
+animation-delay: -10s;
+}
+
+@keyframes float {
+0% {
+transform: translateY(0) translateX(0) rotate(0deg);
+}
+50% {
+transform: translateY(-25px) translateX(10px) rotate(6deg);
+}
+100% {
+transform: translateY(0) translateX(0) rotate(0deg);
+}
+}
+
+/* ====== CONTAINER PRINCIPAL ====== */
+.game-container {
+position: relative;
+z-index: 1;
+width: min(900px, 95vw);
+background: rgba(15, 23, 42, 0.96);
+color: #e5e7eb;
+border-radius: 24px;
+padding: 24px 20px 30px;
+box-shadow: 0 30px 80px rgba(15, 23, 42, 0.9);
+border: 1px solid rgba(148, 163, 184, 0.3);
+backdrop-filter: blur(12px);
+overflow: hidden;
+}
+
+.game-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 16px;
+margin-bottom: 12px;
+}
+
+.title {
+font-size: clamp(1.6rem, 3vw, 2rem);
+font-weight: 800;
+letter-spacing: 0.05em;
+text-transform: uppercase;
+display: flex;
+align-items: center;
+gap: 10px;
+}
+
+.title-emoji {
+font-size: 1.6rem;
+animation: bounce 1.2s infinite;
+transform-origin: bottom;
+}
+
+@keyframes bounce {
+0%,
+100% {
+transform: translateY(0);
+}
+40% {
+transform: translateY(-8px);
+}
+}
+
+.chip {
+padding: 4px 10px;
+border-radius: 999px;
+background: rgba(37, 99, 235, 0.18);
+border: 1px solid rgba(129, 140, 248, 0.7);
+font-size: 0.75rem;
+text-transform: uppercase;
+letter-spacing: 0.08em;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+}
+
+.chip-dot {
+width: 7px;
+height: 7px;
+border-radius: 999px;
+background: #22c55e;
+box-shadow: 0 0 8px #22c55e;
+}
+
+/* ====== LAYOUT: ESQUERDA (FORCA) / DIREITA (LETRAS) ====== */
+.game-grid {
+display: grid;
+grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr);
+gap: 20px;
+margin-top: 16px;
+}
+
+@media (max-width: 800px) {
+.game-grid {
+grid-template-columns: 1fr;
+}
+}
+
+/* ====== CARD GENÉRICO ====== */
+.card {
+background: radial-gradient(
+circle at top left,
+rgba(56, 189, 248, 0.26),
+transparent 55%
+),
+rgba(15, 23, 42, 0.9);
+border-radius: 20px;
+padding: 16px 14px 18px;
+border: 1px solid rgba(148, 163, 184, 0.4);
+position: relative;
+overflow: hidden;
+}
+
+.card::before {
+content: "";
+position: absolute;
+inset: 0;
+background: radial-gradient(
+circle at top center,
+rgba(129, 140, 248, 0.24),
+transparent 65%
+);
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.4s ease;
+}
+
+.card-hover:hover::before {
+opacity: 1;
+}
+
+.card-title {
+font-size: 0.9rem;
+text-transform: uppercase;
+letter-spacing: 0.16em;
+color: #9ca3af;
+margin-bottom: 10px;
+}
+
+/* ====== FORCA (ESQUERDA) ====== */
+.hangman-wrapper {
+display: flex;
+flex-direction: column;
+gap: 12px;
+}
+
+.hangman-drawing {
+position: relative;
+height: 210px;
+display: flex;
+align-items: flex-end;
+justify-content: center;
+}
+
+.gallow {
+position: relative;
+width: 140px;
+height: 180px;
+}
+
+.gallow-base,
+.gallow-pole,
+.gallow-top,
+.gallow-rope {
+position: absolute;
+background: #e5e7eb;
+border-radius: 999px;
+}
+
+.gallow-base {
+bottom: 0;
+left: 10px;
+width: 120px;
+height: 8px;
+box-shadow: 0 0 16px rgba(148, 163, 184, 0.6);
+}
+
+.gallow-pole {
+bottom: 8px;
+left: 26px;
+width: 8px;
+height: 146px;
+}
+
+.gallow-top {
+top: 26px;
+left: 26px;
+width: 80px;
+height: 8px;
+}
+
+.gallow-rope {
+top: 34px;
+left: 96px;
+width: 4px;
+height: 24px;
+}
+
+.figure-part {
+position: absolute;
+opacity: 0;
+transform-origin: center;
+transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.figure-part.visible {
+opacity: 1;
+transform: translateY(0);
+}
+
+.head {
+top: 56px;
+left: 80px;
+width: 36px;
+height: 36px;
+border-radius: 999px;
+border: 4px solid #e5e7eb;
+background: radial-gradient(circle at 30% 30%, #facc15, #f97316);
+box-shadow: 0 0 16px rgba(251, 191, 36, 0.7);
+}
+
+.body {
+top: 90px;
+left: 95px;
+width: 6px;
+height: 44px;
+background: #e5e7eb;
+border-radius: 999px;
+}
+
+.arm-left,
+.arm-right,
+.leg-left,
+.leg-right {
+width: 6px;
+height: 30px;
+background: #e5e7eb;
+border-radius: 999px;
+}
+
+.arm-left {
+top: 96px;
+left: 90px;
+transform: rotate(-36deg);
+}
+
+.arm-right {
+top: 96px;
+left: 100px;
+transform: rotate(36deg);
+}
+
+.leg-left {
+top: 126px;
+left: 90px;
+transform: rotate(26deg);
+}
+
+.leg-right {
+top: 126px;
+left: 100px;
+transform: rotate(-26deg);
+}
+
+.status-row {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 10px;
+margin-top: 8px;
+font-size: 0.9rem;
+color: #d1d5db;
+}
+
+.lives {
+display: flex;
+align-items: center;
+gap: 6px;
+flex-wrap: wrap;
+}
+
+.life-dot {
+width: 14px;
+height: 14px;
+border-radius: 999px;
+background: rgba(15, 23, 42, 0.8);
+border: 1px solid rgba(148, 163, 184, 0.7);
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 0.7rem;
+}
+
+.life-dot.active {
+background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+border-color: rgba(34, 197, 94, 0.9);
+box-shadow: 0 0 12px rgba(34, 197, 94, 0.7);
+}
+
+.hint-text {
+font-size: 0.8rem;
+color: #9ca3af;
+text-align: right;
+}
+
+/* ====== PALAVRA SECRETA ====== */
+.word-display {
+margin-top: 10px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+justify-content: center;
+}
+
+.letter-slot {
+width: 30px;
+height: 40px;
+border-radius: 12px;
+border: 1px solid rgba(148, 163, 184, 0.7);
+background: rgba(15, 23, 42, 0.9);
+display: flex;
+align-items: center;
+justify-content: center;
+font-size: 1.3rem;
+font-weight: 700;
+text-transform: uppercase;
+color: #f9fafb;
+box-shadow: 0 10px 20px rgba(15, 23, 42, 0.9);
+position: relative;
+overflow: hidden;
+}
+
+.letter-slot::after {
+content: "";
+position: absolute;
+inset: 0;
+background: linear-gradient(
+135deg,
+rgba(248, 250, 252, 0.1),
+transparent 60%
+);
+mix-blend-mode: screen;
+pointer-events: none;
+}
+
+.letter-slot.empty {
+color: transparent;
+}
+
+.letter-slot.reveal {
+animation: pop 0.28s ease-out;
+}
+
+@keyframes pop {
+0% {
+transform: scale(0.4) translateY(10px);
+opacity: 0;
+}
+60% {
+transform: scale(1.1) translateY(-2px);
+opacity: 1;
+}
+100% {
+transform: scale(1) translateY(0);
+}
+}
+
+/* ====== LADO DIREITO: TECLADO / INFO ====== */
+.keyboard {
+display: grid;
+grid-template-columns: repeat(9, minmax(0, 1fr));
+gap: 6px;
+margin-bottom: 12px;
+}
+
+@media (max-width: 600px) {
+.keyboard {
+grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+}
+
+.key {
+border-radius: 12px;
+border: 1px solid rgba(148, 163, 184, 0.5);
+background: rgba(15, 23, 42, 0.9);
+padding: 7px 0;
+text-align: center;
+cursor: pointer;
+font-size: 0.95rem;
+font-weight: 600;
+text-transform: uppercase;
+color: #e5e7eb;
+position: relative;
+overflow: hidden;
+transition: transform 0.08s ease, box-shadow 0.08s ease,
+border-color 0.15s ease, background 0.15s ease;
+box-shadow: 0 10px 16px rgba(15, 23, 42, 0.8);
+}
+
+.key::before {
+content: "";
+position: absolute;
+inset: -30%;
+background: radial-gradient(
+circle at top center,
+rgba(59, 130, 246, 0.4),
+transparent 65%
+);
+opacity: 0;
+pointer-events: none;
+transition: opacity 0.15s ease;
+}
+
+.key:hover:not(.used) {
+transform: translateY(-2px);
+box-shadow: 0 14px 26px rgba(15, 23, 42, 0.9);
+border-color: rgba(129, 140, 248, 0.8);
+}
+
+.key:hover:not(.used)::before {
+opacity: 1;
+}
+
+.key:active:not(.used) {
+transform: translateY(1px) scale(0.98);
+box-shadow: 0 6px 14px rgba(15, 23, 42, 0.8);
+}
+
+.key.used {
+cursor: default;
+opacity: 0.4;
+box-shadow: none;
+}
+
+.key.correct {
+background: radial-gradient(circle at 30% 30%, #22c55e, #15803d);
+border-color: rgba(22, 163, 74, 0.9);
+color: #ecfdf5;
+animation: successPulse 0.35s ease-out;
+}
+
+.key.wrong {
+background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b);
+border-color: rgba(239, 68, 68, 0.9);
+color: #fee2e2;
+animation: shakeX 0.35s ease-out;
+}
+
+@keyframes successPulse {
+0% {
+transform: scale(0.9);
+}
+40% {
+transform: scale(1.08);
+}
+100% {
+transform: scale(1);
+}
+}
+
+@keyframes shakeX {
+0%,
+100% {
+transform: translateX(0);
+}
+25% {
+transform: translateX(-3px);
+}
+50% {
+transform: translateX(3px);
+}
+75% {
+transform: translateX(-2px);
+}
+}
+
+/* ====== LINHA DE CONTROLES ====== */
+.controls-row {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 12px;
+flex-wrap: wrap;
+margin-top: 4px;
+}
+
+.small-label {
+font-size: 0.8rem;
+color: #9ca3af;
+}
+
+.primary-btn,
+.ghost-btn {
+border-radius: 999px;
+padding: 6px 13px;
+font-size: 0.8rem;
+font-weight: 600;
+text-transform: uppercase;
+letter-spacing: 0.08em;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+border: 1px solid transparent;
+cursor: pointer;
+transition: transform 0.08s ease, box-shadow 0.15s ease,
+background 0.15s ease, border-color 0.15s ease;
+white-space: nowrap;
+}
+
+.primary-btn {
+background: linear-gradient(135deg, #22c55e, #16a34a);
+border-color: rgba(34, 197, 94, 0.95);
+color: #f9fafb;
+box-shadow: 0 16px 30px rgba(22, 163, 74, 0.5);
+}
+
+.primary-btn:hover {
+transform: translateY(-1px);
+box-shadow: 0 20px 40px rgba(22, 163, 74, 0.7);
+}
+
+.primary-btn:active {
+transform: translateY(1px) scale(0.98);
+box-shadow: 0 8px 20px rgba(22, 163, 74, 0.7);
+}
+
+.ghost-btn {
+background: rgba(15, 23, 42, 0.9);
+border-color: rgba(148, 163, 184, 0.6);
+color: #e5e7eb;
+}
+
+.ghost-btn:hover {
+border-color: rgba(129, 140, 248, 0.9);
+box-shadow: 0 10px 22px rgba(15, 23, 42, 0.9);
+transform: translateY(-1px);
+}
+
+.ghost-btn:active {
+transform: translateY(1px) scale(0.98);
+box-shadow: 0 6px 16px rgba(15, 23, 42, 0.8);
+}
+
+/* ====== MENSAGENS ====== */
+.info-text {
+margin-top: 8px;
+font-size: 0.9rem;
+color: #e5e7eb;
+min-height: 1.4em;
+}
+
+.info-text span {
+font-weight: 600;
+color: #a5b4fc;
+}
+
+.shake-card {
+animation: shakeCard 0.35s ease-out;
+}
+
+@keyframes shakeCard {
+0%,
+100% {
+transform: translateX(0);
+}
+20% {
+transform: translateX(-6px);
+}
+40% {
+transform: translateX(6px);
+}
+60% {
+transform: translateX(-4px);
+}
+80% {
+transform: translateX(4px);
+}
+}
+
+.celebrate-card {
+animation: celebrate 0.6s ease-out;
+}
+
+@keyframes celebrate {
+0% {
+transform: scale(0.96);
+}
+40% {
+transform: scale(1.03);
+}
+100% {
+transform: scale(1);
+}
+}
+
+/* ====== OVERLAY DE RESULTADO ====== */
+.result-overlay {
+position: fixed;
+inset: 0;
+display: none;
+align-items: center;
+justify-content: center;
+background: radial-gradient(
+circle at center,
+rgba(15, 23, 42, 0.95),
+rgba(15, 23, 42, 0.96)
+);
+z-index: 10;
+padding: 20px;
+}
+
+.result-overlay.visible {
+display: flex;
+animation: fadeIn 0.25s ease-out;
+}
+
+@keyframes fadeIn {
+from {
+opacity: 0;
+transform: scale(1.02);
+}
+to {
+opacity: 1;
+transform: scale(1);
+}
+}
+
+.result-card {
+background: radial-gradient(
+circle at top left,
+rgba(56, 189, 248, 0.25),
+transparent 55%
+),
+rgba(15, 23, 42, 0.96);
+border-radius: 22px;
+padding: 22px 20px;
+max-width: 380px;
+width: 100%;
+border: 1px solid rgba(148, 163, 184, 0.8);
+text-align: center;
+box-shadow: 0 28px 70px rgba(15, 23, 42, 0.95);
+position: relative;
+overflow: hidden;
+}
+
+.result-icon {
+font-size: 2.4rem;
+margin-bottom: 6px;
+}
+
+.result-title {
+font-size: 1.3rem;
+font-weight: 800;
+text-transform: uppercase;
+letter-spacing: 0.12em;
+color: #e5e7eb;
+margin-bottom: 4px;
+}
+
+.result-word {
+font-size: 1.1rem;
+margin-top: 8px;
+color: #a5b4fc;
+font-weight: 600;
+}
+
+.overlay-buttons {
+display: flex;
+justify-content: center;
+gap: 10px;
+margin-top: 14px;
+flex-wrap: wrap;
+}
+
+/* ====== CONFETTI ====== */
+.confetti-piece {
+position: fixed;
+width: 9px;
+height: 14px;
+border-radius: 3px;
+opacity: 0.95;
+pointer-events: none;
+z-index: 9;
+animation: confettiFall linear forwards;
+}
+
+@keyframes confettiFall {
+0% {
+transform: translateY(-60px) rotate(0deg);
+}
+100% {
+transform: translateY(110vh) rotate(420deg);
+}
+}
+
+/* ====== RODAPÉ ====== */
+.footer {
+margin-top: 16px;
+font-size: 0.75rem;
+text-align: center;
+color: #6b7280;
+}
+</style>
+</head>
+<body>
+<!-- Bolhas decorativas -->
+<div class="bubble"></div>
+<div class="bubble"></div>
+<div class="bubble"></div>
+
+<div class="game-container" id="gameCard">
+<div class="game-header">
+<div class="title">
+<span class="title-emoji">🎮</span>
+<span>Super Forca Animada</span>
+</div>
+<div class="chip">
+<span class="chip-dot"></span>
+<span>Modo festa ligado</span>
+</div>
+</div>
+
+<div class="game-grid">
+<!-- LADO ESQUERDO: FORCA + PALAVRA -->
+<div class="card card-hover">
+<div class="card-title">Adivinhe a palavra secreta</div>
+<div class="hangman-wrapper">
+<div class="hangman-drawing">
+<div class="gallow">
+<div class="gallow-base"></div>
+<div class="gallow-pole"></div>
+<div class="gallow-top"></div>
+<div class="gallow-rope"></div>
+<div class="figure-part head" data-step="1"></div>
+<div class="figure-part body" data-step="2"></div>
+<div class="figure-part arm-left" data-step="3"></div>
+<div class="figure-part arm-right" data-step="4"></div>
+<div class="figure-part leg-left" data-step="5"></div>
+<div class="figure-part leg-right" data-step="6"></div>
+</div>
+</div>
+
+<div class="status-row">
+<div class="lives" id="livesContainer">
+<!-- bolinhas de vida preenchidas via JS -->
+</div>
+<div class="hint-text" id="hintText">
+Dica: categoria <span id="categoryLabel">?</span>
+</div>
+</div>
+
+<div class="word-display" id="wordDisplay"></div>
+</div>
+</div>
+
+<!-- LADO DIREITO: TECLADO E CONTROLES -->
+<div class="card card-hover" id="rightCard">
+<div class="card-title">Tente letras e salve o bonequinho!</div>
+
+<div class="keyboard" id="keyboard"></div>
+
+<div class="controls-row">
+<div>
+<div class="small-label">
+Erros: <span id="wrongCount">0</span>/<span id="maxWrong">6</span>
+</div>
+</div>
+<div style="display:flex; gap:8px; flex-wrap:wrap;">
+<button class="ghost-btn" id="revealHintBtn">
+💡 Dica extra
+</button>
+<button class="primary-btn" id="newGameBtn">
+🔁 Nova palavra
+</button>
+</div>
+</div>
+
+<div class="info-text" id="infoText"></div>
+</div>
+</div>
+
+<div class="footer">
+Use o teclado na tela ou clique em “Nova palavra” para recomeçar.
+</div>
+</div>
+
+<!-- OVERLAY DE RESULTADO -->
+<div class="result-overlay" id="resultOverlay">
+<div class="result-card">
+<div class="result-icon" id="resultIcon">🎉</div>
+<div class="result-title" id="resultTitle">Você venceu!</div>
+<div class="info-text" id="resultMessage">
+Mensagem do jogo aqui.
+</div>
+<div class="result-word" id="resultWord"></div>
+
+<div class="overlay-buttons">
+<button class="primary-btn" id="playAgainBtn">
+🔁 Jogar novamente
+</button>
+<button class="ghost-btn" id="closeOverlayBtn">
+✖ Fechar
+</button>
+</div>
+</div>
+</div>
+
+<script>
+const WORDS = [
+  { word: "ABACAXI", category: "Fruta" },
+  { word: "BANANA", category: "Fruta" },
+  { word: "MELANCIA", category: "Fruta" },
+  { word: "MORANGO", category: "Fruta" },
+  { word: "LARANJA", category: "Fruta" },
+  { word: "UVA", category: "Fruta" },
+  { word: "MACA", category: "Fruta" },
+  { word: "PERA", category: "Fruta" },
+  { word: "MELAO", category: "Fruta" },
+  { word: "CAJU", category: "Fruta" },
+  { word: "MANGA", category: "Fruta" },
+  { word: "ABACATE", category: "Fruta" },
+  { word: "GOIABA", category: "Fruta" },
+  { word: "KIWI", category: "Fruta" },
+  { word: "FRAMBOESA", category: "Fruta" },
+  { word: "AMEIXA", category: "Fruta" },
+  { word: "TAMARINDO", category: "Fruta" },
+  { word: "CACAU", category: "Fruta" },
+  { word: "JABUTICABA", category: "Fruta" },
+  { word: "CAQUI", category: "Fruta" },
+  { word: "LIMONADA", category: "Bebida" },
+  { word: "SUCO", category: "Bebida" },
+  { word: "AGUA", category: "Bebida" },
+  { word: "CHA", category: "Bebida" },
+  { word: "CAFE", category: "Bebida" },
+  { word: "REFRIGERANTE", category: "Bebida" },
+  { word: "CERVEJA", category: "Bebida" },
+  { word: "VINHO", category: "Bebida" },
+  { word: "LEITE", category: "Bebida" },
+  { word: "SUCO", category: "Bebida" },
+  { word: "CHOCOLATE", category: "Comida" },
+  { word: "PIZZA", category: "Comida" },
+  { word: "MACARRAO", category: "Comida" },
+  { word: "LASANHA", category: "Comida" },
+  { word: "HAMBURGUER", category: "Comida" },
+  { word: "FEIJOADA", category: "Comida" },
+  { word: "BOLINHO", category: "Comida" },
+  { word: "PASTEL", category: "Comida" },
+  { word: "BISCOITO", category: "Comida" },
+  { word: "PUDIM", category: "Comida" },
+  { word: "SUSHI", category: "Comida" },
+  { word: "TACO", category: "Comida" },
+  { word: "EMPADA", category: "Comida" },
+  { word: "MUFFIN", category: "Comida" },
+  { word: "SALADA", category: "Comida" },
+  { word: "GIRASSOL", category: "Natureza" },
+  { word: "ARCOIRIS", category: "Natureza" },
+  { word: "MONTANHA", category: "Natureza" },
+  { word: "RIO", category: "Natureza" },
+  { word: "FLORESTA", category: "Natureza" },
+  { word: "OCEANO", category: "Natureza" },
+  { word: "NUVEM", category: "Natureza" },
+  { word: "RAIO", category: "Natureza" },
+  { word: "CACHOEIRA", category: "Natureza" },
+  { word: "VULCAO", category: "Natureza" },
+  { word: "DESERTO", category: "Natureza" },
+  { word: "NEVE", category: "Natureza" },
+  { word: "VENTO", category: "Natureza" },
+  { word: "TROVAO", category: "Natureza" },
+  { word: "TERRA", category: "Natureza" },
+  { word: "ESTRELA", category: "Espaco" },
+  { word: "PLANETA", category: "Espaco" },
+  { word: "COMETA", category: "Espaco" },
+  { word: "NEBULOSA", category: "Espaco" },
+  { word: "GALAXIA", category: "Espaco" },
+  { word: "SATURN", category: "Espaco" },
+  { word: "MERCURIO", category: "Espaco" },
+  { word: "VENUS", category: "Espaco" },
+  { word: "MARTE", category: "Espaco" },
+  { word: "JUPITER", category: "Espaco" },
+  { word: "URANO", category: "Espaco" },
+  { word: "NETUNO", category: "Espaco" },
+  { word: " LUA", category: "Espaco" },
+  { word: "SOL", category: "Espaco" },
+  { word: "ASTEROIDE", category: "Espaco" },
+  { word: "ROBO", category: "Tecnologia" },
+  { word: "CELULAR", category: "Tecnologia" },
+  { word: "COMPUTADOR", category: "Tecnologia" },
+  { word: "INTERNET", category: "Tecnologia" },
+  { word: "TELEVISAO", category: "Tecnologia" },
+  { word: "IMPRESSORA", category: "Tecnologia" },
+  { word: "NOTEBOOK", category: "Tecnologia" },
+  { word: "TABLET", category: "Tecnologia" },
+  { word: "DRONE", category: "Tecnologia" },
+  { word: "CODIGO", category: "Tecnologia" },
+  { word: "SOFTWARE", category: "Tecnologia" },
+  { word: "HARDWARE", category: "Tecnologia" },
+  { word: "SMARTPHONE", category: "Tecnologia" },
+  { word: "CARREGADOR", category: "Tecnologia" },
+  { word: "WI-FI", category: "Tecnologia" },
+  { word: "UNICORNIO", category: "Fantasia" },
+  { word: "DRAGAO", category: "Fantasia" },
+  { word: "MAGIA", category: "Fantasia" },
+  { word: "CASTELO", category: "Fantasia" },
+  { word: "FEITICEIRA", category: "Fantasia" },
+  { word: "FADA", category: "Fantasia" },
+  { word: "ELFO", category: "Fantasia" },
+  { word: "OGRO", category: "Fantasia" },
+  { word: "TROLL", category: "Fantasia" },
+  { word: "GENIO", category: "Fantasia" },
+  { word: "ESFINGE", category: "Fantasia" },
+  { word: "CENTAURO", category: "Fantasia" },
+  { word: "MINOTAURO", category: "Fantasia" },
+  { word: "GRIFFO", category: "Fantasia" },
+  { word: "FEITICO", category: "Fantasia" },
+  { word: "CARRO", category: "Transporte" },
+  { word: "AVIAO", category: "Transporte" },
+  { word: "BICICLETA", category: "Transporte" },
+  { word: "PATINETE", category: "Transporte" },
+  { word: "ONIBUS", category: "Transporte" },
+  { word: "METRO", category: "Transporte" },
+  { word: "MOTO", category: "Transporte" },
+  { word: "NAVIO", category: "Transporte" },
+  { word: "BALAO", category: "Transporte" },
+  { word: "HELICOPTERO", category: "Transporte" },
+  { word: "SUBMARINO", category: "Transporte" },
+  { word: "FOGUETE", category: "Transporte" },
+  { word: "TREM", category: "Transporte" },
+  { word: "SKATE", category: "Transporte" },
+  { word: "TRATOR", category: "Transporte" },
+  { word: "BRASIL", category: "Lugar" },
+  { word: "ESCOLA", category: "Lugar" },
+  { word: "PARQUE", category: "Lugar" },
+  { word: "HOSPITAL", category: "Lugar" },
+  { word: "MUSEU", category: "Lugar" },
+  { word: "BIBLIOTECA", category: "Lugar" },
+  { word: "PRAIA", category: "Lugar" },
+  { word: "CINEMA", category: "Lugar" },
+  { word: "ESTADIO", category: "Lugar" },
+  { word: "AEROPORTO", category: "Lugar" },
+  { word: "MERCADO", category: "Lugar" },
+  { word: "IGREJA", category: "Lugar" },
+  { word: "FLORESTA", category: "Lugar" },
+  { word: "CIDADE", category: "Lugar" },
+  { word: "CAMPO", category: "Lugar" },
+  { word: "CAO", category: "Animal" },
+  { word: "GATO", category: "Animal" },
+  { word: "ELEFANTE", category: "Animal" },
+  { word: "LEAO", category: "Animal" },
+  { word: "TIGRE", category: "Animal" },
+  { word: "GIRAFA", category: "Animal" },
+  { word: "MACACO", category: "Animal" },
+  { word: "COBRA", category: "Animal" },
+  { word: "SAPO", category: "Animal" },
+  { word: "BORBOLETA", category: "Animal" },
+  { word: "BESOURO", category: "Animal" },
+  { word: "TUCANO", category: "Animal" },
+  { word: "PAPAGAIO", category: "Animal" },
+  { word: "CAMELO", category: "Animal" },
+  { word: "PREGUICA", category: "Animal" },
+  { word: "MEDICO", category: "Profissao" },
+  { word: "ENGENHEIRO", category: "Profissao" },
+  { word: "PROFESSOR", category: "Profissao" },
+  { word: "POLICIAL", category: "Profissao" },
+  { word: "BOMBEIRO", category: "Profissao" },
+  { word: "CHEF", category: "Profissao" },
+  { word: "ARTISTA", category: "Profissao" },
+  { word: "CIENTISTA", category: "Profissao" },
+  { word: "PROGRAMADOR", category: "Profissao" },
+  { word: "FARMACEUTICO", category: "Profissao" },
+  { word: "JORNALISTA", category: "Profissao" },
+  { word: "ARQUITETO", category: "Profissao" },
+  { word: "PILOTO", category: "Profissao" },
+  { word: "ADVOGADO", category: "Profissao" },
+  { word: "FOTOGRAFO", category: "Profissao" },
+  { word: "FUTEBOL", category: "Esporte" },
+  { word: "BASQUETE", category: "Esporte" },
+  { word: "NATACAO", category: "Esporte" },
+  { word: "TENIS", category: "Esporte" },
+  { word: "VOLEI", category: "Esporte" },
+  { word: "GINASTICA", category: "Esporte" },
+  { word: "ATLETISMO", category: "Esporte" },
+  { word: "KARATE", category: "Esporte" },
+  { word: "SURFE", category: "Esporte" },
+  { word: "PATINACAO", category: "Esporte" },
+  { word: "ESCALADA", category: "Esporte" },
+  { word: "CICLISMO", category: "Esporte" },
+  { word: "BOXE", category: "Esporte" },
+  { word: "HIPISMO", category: "Esporte" },
+  { word: "RUGBI", category: "Esporte" },
+  { word: "CADEIRA", category: "Objeto" },
+  { word: "MESA", category: "Objeto" },
+  { word: "LAMPADA", category: "Objeto" },
+  { word: "CADERNO", category: "Objeto" },
+  { word: "CANETA", category: "Objeto" },
+  { word: "GARFO", category: "Objeto" },
+  { word: "TESOURA", category: "Objeto" },
+  { word: "ESPELHO", category: "Objeto" },
+  { word: "TRAVESSEIRO", category: "Objeto" },
+  { word: "COPO", category: "Objeto" },
+  { word: "PRATO", category: "Objeto" },
+  { word: "VENTILADOR", category: "Objeto" },
+  { word: "ALMOFADA", category: "Objeto" },
+  { word: "RELOGIO", category: "Objeto" },
+  { word: "CHAVE", category: "Objeto" },
+  { word: "AZUL", category: "Cor" },
+  { word: "VERMELHO", category: "Cor" },
+  { word: "VERDE", category: "Cor" },
+  { word: "AMARELO", category: "Cor" },
+  { word: "ROXO", category: "Cor" },
+  { word: "LARANJA", category: "Cor" },
+  { word: "ROSA", category: "Cor" },
+  { word: "MARROM", category: "Cor" },
+  { word: "CINZA", category: "Cor" },
+  { word: "PRETO", category: "Cor" },
+  { word: "BRANCO", category: "Cor" },
+  { word: "DOURADO", category: "Cor" },
+  { word: "PRATEADO", category: "Cor" },
+  { word: "BEGE", category: "Cor" },
+  { word: "TURQUESA", category: "Cor" },
+  { word: "FELICIDADE", category: "Emocao" },
+  { word: "TRISTEZA", category: "Emocao" },
+  { word: "RAIVA", category: "Emocao" },
+  { word: "MEDO", category: "Emocao" },
+  { word: "AMOR", category: "Emocao" },
+  { word: "ANSIEDADE", category: "Emocao" },
+  { word: "ALEGRIA", category: "Emocao" },
+  { word: "CALMA", category: "Emocao" },
+  { word: "SURPRESA", category: "Emocao" },
+  { word: "CIUME", category: "Emocao" },
+  { word: "ESPERANCA", category: "Emocao" },
+  { word: "DESESPERO", category: "Emocao" },
+  { word: "VERGONHA", category: "Emocao" },
+  { word: "CULPA", category: "Emocao" },
+  { word: "ENTUSIASMO", category: "Emocao" },
+  { word: "PIANO", category: "Musica" },
+  { word: "VIOLAO", category: "Musica" },
+  { word: "BATERIA", category: "Musica" },
+  { word: "FLAUTA", category: "Musica" },
+  { word: "SAXOFONE", category: "Musica" },
+  { word: "HARMONICA", category: "Musica" },
+  { word: "ACORDEAO", category: "Musica" },
+  { word: "TAMBOR", category: "Musica" },
+  { word: "CANTO", category: "Musica" },
+  { word: "RITMO", category: "Musica" },
+  { word: "MELODIA", category: "Musica" },
+  { word: "NOTA", category: "Musica" },
+  { word: "ACORDE", category: "Musica" },
+  { word: "ORQUESTRA", category: "Musica" },
+  { word: "CIFRA", category: "Musica" },
+  { word: "FESTA", category: "Outros" },
+  { word: "VIAGEM", category: "Outros" },
+  { word: "SONHO", category: "Outros" },
+  { word: "SEGREDO", category: "Outros" },
+  { word: "TEMPO", category: "Outros" },
+  { word: "VIDA", category: "Outros" },
+  { word: "MORTE", category: "Outros" },
+  { word: "VERDADE", category: "Outros" },
+  { word: "MENTIRA", category: "Outros" },
+  { word: "DESTINO", category: "Outros" },
+  { word: "CAMINHO", category: "Outros" },
+  { word: "PENSAMENTO", category: "Outros" },
+  { word: "IMAGINACAO", category: "Outros" },
+  { word: "CURIOSIDADE", category: "Outros" },
+  { word: "MISTERIO", category: "Outros" }
+];
+
+const maxWrong = 6;
+let currentWord = "";
+let currentCategory = "";
+let guessedLetters = new Set();
+let wrongGuesses = 0;
+let extraHintUsed = false;
+let gameOver = false;
+
+const wordDisplayEl = document.getElementById("wordDisplay");
+const keyboardEl = document.getElementById("keyboard");
+const livesContainerEl = document.getElementById("livesContainer");
+const wrongCountEl = document.getElementById("wrongCount");
+const maxWrongEl = document.getElementById("maxWrong");
+const categoryLabelEl = document.getElementById("categoryLabel");
+const hintTextEl = document.getElementById("hintText");
+const infoTextEl = document.getElementById("infoText");
+const newGameBtn = document.getElementById("newGameBtn");
+const revealHintBtn = document.getElementById("revealHintBtn");
+const gameCard = document.getElementById("gameCard");
+const rightCard = document.getElementById("rightCard");
+const figureParts = document.querySelectorAll(".figure-part");
+const resultOverlay = document.getElementById("resultOverlay");
+const resultIcon = document.getElementById("resultIcon");
+const resultTitle = document.getElementById("resultTitle");
+const resultMessage = document.getElementById("resultMessage");
+const resultWord = document.getElementById("resultWord");
+const playAgainBtn = document.getElementById("playAgainBtn");
+const closeOverlayBtn = document.getElementById("closeOverlayBtn");
+
+maxWrongEl.textContent = maxWrong.toString();
+
+// ===== CRIAÇÃO DO TECLADO =====
+const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+function createKeyboard() {
+keyboardEl.innerHTML = "";
+letters.forEach((letter) => {
+const btn = document.createElement("button");
+btn.className = "key";
+btn.textContent = letter;
+btn.dataset.letter = letter;
+btn.addEventListener("click", () => handleLetter(letter));
+keyboardEl.appendChild(btn);
+});
+}
+
+// ===== VIDAS (BOLINHAS) =====
+function renderLives() {
+livesContainerEl.innerHTML = "";
+const total = maxWrong;
+for (let i = 0; i < total; i++) {
+const dot = document.createElement("div");
+dot.className = "life-dot" + (i >= wrongGuesses ? " active" : "");
+dot.textContent = "❤";
+livesContainerEl.appendChild(dot);
+}
+}
+
+// ===== INICIAR NOVO JOGO =====
+function pickRandomWord() {
+const random = WORDS[Math.floor(Math.random() * WORDS.length)];
+currentWord = random.word.toUpperCase();
+currentCategory = random.category;
+}
+
+function renderWord() {
+wordDisplayEl.innerHTML = "";
+for (const char of currentWord) {
+const slot = document.createElement("div");
+slot.className = "letter-slot";
+if (char === " ") {
+slot.style.visibility = "hidden";
+}
+if (guessedLetters.has(char)) {
+slot.textContent = char;
+slot.classList.add("reveal");
+} else {
+slot.textContent = char;
+slot.classList.add("empty");
+}
+wordDisplayEl.appendChild(slot);
+}
+}
+
+function resetFigure() {
+figureParts.forEach((part) => {
+part.classList.remove("visible");
+});
+}
+
+function startNewGame() {
+guessedLetters = new Set();
+wrongGuesses = 0;
+extraHintUsed = false;
+gameOver = false;
+
+pickRandomWord();
+
+renderWord();
+renderLives();
+resetFigure();
+infoTextEl.innerHTML = "Clique nas letras para adivinhar a palavra!";
+categoryLabelEl.textContent = currentCategory;
+hintTextEl.innerHTML =
+'Dica: categoria <span id="catInside">' +
+currentCategory +
+"</span>";
+
+document
+.querySelectorAll(".key")
+.forEach((btn) => btn.classList.remove("used", "correct", "wrong"));
+
+gameCard.classList.remove("shake-card", "celebrate-card");
+rightCard.classList.remove("shake-card", "celebrate-card");
+revealHintBtn.disabled = false;
+revealHintBtn.textContent = "💡 Dica extra";
+}
+
+// ===== LÓGICA DO JOGO =====
+function handleLetter(letter) {
+if (gameOver) return;
+
+letter = letter.toUpperCase();
+if (guessedLetters.has(letter)) return;
+
+guessedLetters.add(letter);
+
+const keyBtn = [...document.querySelectorAll(".key")].find(
+(b) => b.dataset.letter === letter
+);
+if (currentWord.includes(letter)) {
+// Acertou
+if (keyBtn) {
+keyBtn.classList.add("used", "correct");
+}
+renderWord();
+infoTextEl.innerHTML =
+"Boa! A letra <span>" + letter + "</span> está na palavra!";
+rightCard.classList.add("celebrate-card");
+setTimeout(() => rightCard.classList.remove("celebrate-card"), 300);
+checkWin();
+} else {
+// Errou
+wrongGuesses++;
+if (keyBtn) {
+keyBtn.classList.add("used", "wrong");
+}
+wrongCountEl.textContent = wrongGuesses.toString();
+renderLives();
+revealFigureStep(wrongGuesses);
+infoTextEl.innerHTML =
+"Ops... a letra <span>" + letter + "</span> não aparece na palavra.";
+gameCard.classList.add("shake-card");
+setTimeout(() => gameCard.classList.remove("shake-card"), 400);
+checkLoss();
+}
+}
+
+function revealFigureStep(step) {
+figureParts.forEach((part) => {
+const partStep = parseInt(part.dataset.step, 10);
+if (partStep === step) {
+part.classList.add("visible");
+}
+});
+}
+
+function checkWin() {
+const allRevealed = currentWord
+.split("")
+.every((c) => c === " " || guessedLetters.has(c));
+if (allRevealed) {
+gameOver = true;
+showResultOverlay(true);
+launchConfetti();
+}
+}
+
+function checkLoss() {
+if (wrongGuesses >= maxWrong) {
+gameOver = true;
+showResultOverlay(false);
+}
+}
+
+// ===== OVERLAY DE RESULTADO =====
+function showResultOverlay(won) {
+resultOverlay.classList.add("visible");
+if (won) {
+resultIcon.textContent = "🎉";
+resultTitle.textContent = "Você venceu!";
+resultMessage.innerHTML =
+"Parabéns, você salvou o bonequinho e descobriu a palavra!";
+} else {
+resultIcon.textContent = "💀";
+resultTitle.textContent = "Game over!";
+resultMessage.innerHTML =
+"Ihhh... o bonequinho não resistiu. Mas você pode tentar de novo!";
+}
+resultWord.innerHTML =
+'A palavra era: <strong>' + currentWord.toUpperCase() + "</strong>";
+}
+
+function hideResultOverlay() {
+resultOverlay.classList.remove("visible");
+}
+
+// ===== CONFETTI =====
+function launchConfetti() {
+const colors = ["#f97316", "#22c55e", "#3b82f6", "#e11d48", "#a855f7"];
+const amount = 80;
+
+for (let i = 0; i < amount; i++) {
+const piece = document.createElement("div");
+piece.className = "confetti-piece";
+const color = colors[Math.floor(Math.random() * colors.length)];
+piece.style.background = color;
+piece.style.left = Math.random() * 100 + "vw";
+piece.style.animationDuration = 1.6 + Math.random() * 1.4 + "s";
+piece.style.animationDelay = Math.random() * 0.4 + "s";
+document.body.appendChild(piece);
+
+piece.addEventListener("animationend", () => {
+piece.remove();
+});
+}
+}
+
+// ===== DICA EXTRA =====
+function revealExtraHint() {
+if (extraHintUsed || gameOver) return;
+extraHintUsed = true;
+
+// Procura uma letra ainda não revelada
+const remainingLetters = currentWord
+.split("")
+.filter((c) => c !== " " && !guessedLetters.has(c));
+if (remainingLetters.length === 0) return;
+const randomLetter =
+remainingLetters[Math.floor(Math.random() * remainingLetters.length)];
+handleLetter(randomLetter);
+
+revealHintBtn.disabled = true;
+revealHintBtn.textContent = "Dica usada ✔";
+infoTextEl.innerHTML +=
+"<br><span>Dica extra: uma letra foi revelada!</span>";
+}
+
+// ===== SUPORTE A TECLADO FÍSICO =====
+function handlePhysicalKey(e) {
+const key = e.key.toUpperCase();
+if (letters.includes(key)) {
+handleLetter(key);
+}
+if (e.key === "Enter") {
+if (gameOver) {
+hideResultOverlay();
+startNewGame();
+}
+}
+}
+
+// ===== EVENTOS =====
+newGameBtn.addEventListener("click", () => {
+startNewGame();
+});
+
+revealHintBtn.addEventListener("click", revealExtraHint);
+
+playAgainBtn.addEventListener("click", () => {
+hideResultOverlay();
+startNewGame();
+});
+
+closeOverlayBtn.addEventListener("click", () => {
+hideResultOverlay();
+});
+
+resultOverlay.addEventListener("click", (e) => {
+if (e.target === resultOverlay) {
+hideResultOverlay();
+}
+});
+
+window.addEventListener("keydown", handlePhysicalKey);
+
+// ===== INICIALIZAÇÃO =====
+createKeyboard();
+startNewGame();
+</script>
+</body>
+</html>
